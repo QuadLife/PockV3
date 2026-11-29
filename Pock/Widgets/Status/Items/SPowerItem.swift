@@ -146,6 +146,12 @@ class SPowerItem: StatusItem, ClickListener {
         stackView.spacing = 2
         stackView.addArrangedSubview(valueLabel)
         stackView.addArrangedSubview(iconView)
+        /// The label's height is otherwise ambiguous: the layout solver flips
+        /// it between 16 and 30 on every clock-tick re-passage, which made the
+        /// percentage text bounce vertically.
+        valueLabel.snp.makeConstraints({ m in
+            m.height.equalTo(16)
+        })
     }
     
     var lastPercentage: BatteryState? = nil

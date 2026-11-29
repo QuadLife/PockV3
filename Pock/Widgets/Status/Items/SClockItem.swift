@@ -37,6 +37,11 @@ class SClockItem: StatusItem, ClickListener {
             clockLabel.isBezeled = false
             clockLabel.isEditable = false
             clockLabel.sizeToFit()
+            /// Pin the height to its natural size: stretched to the 30pt cell
+            /// the label paints its text at the top instead of centered.
+            clockLabel.snp.makeConstraints({ m in
+                m.height.equalTo(16)
+            })
         }
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true, block: { [weak self] _ in
             self?.reload()
