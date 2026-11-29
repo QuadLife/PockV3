@@ -15,10 +15,14 @@ fileprivate let previousIcon = NSImage(named: NSImage.touchBarRewindTemplateName
 fileprivate let nextIcon     = NSImage(named: NSImage.touchBarFastForwardTemplateName)!
 
 class NowPlayingView: PKView {
-    
+
     /// UI
     private let stackView: NSStackView = NSStackView(frame: .zero)
-    
+
+    /// Lyrics band UI
+    private var lyricsButton: NSButton!
+    private var wasActive: Bool = false
+
     /// Contents UI
     private var itemView:        NowPlayingItemView?
     private var playPauseButton: NSButton?
@@ -65,15 +69,17 @@ class NowPlayingView: PKView {
     override init(frame frameRect: NSRect) {
         super.init(frame: NSRect(x: 0, y: 0, width: 0, height: 30))
         self.configureStackView()
+        self.configureLyricsElements()
         self.configureUIElements()
     }
-    
+
     required init?(coder: NSCoder) {
         super.init(coder: coder)
         self.configureStackView()
+        self.configureLyricsElements()
         self.configureUIElements()
     }
-    
+
     /// Configuration
     private func configureStackView() {
         stackView.alignment = .centerY
@@ -84,7 +90,18 @@ class NowPlayingView: PKView {
             m.left.top.right.bottom.equalToSuperview()
         })
     }
-    
+
+    /// The lyrics toggle button (far left). The scrolling band lives in its
+    /// own Touch Bar widget (see `LyricsBandWidget`).
+    private func configureLyricsElements() {
+        lyricsButton = NSButton(image: LyricsIcons.lyricsIcon(active: false), target: self, action: #selector(toggleLyricsBand))
+        lyricsButton.bezelColor    = .black
+        lyricsButton.wantsLayer    = true
+        lyricsButton.snp.makeConstraints({ m in
+            m.width.equalTo(32)
+        })
+    }
+
     private func configureUIElements() {
         removeArrangedSubviews()
         switch style {
@@ -113,23 +130,24 @@ class NowPlayingView: PKView {
         playPauseButton = nil
         itemView        = nil
     }
-    
+
     private func addArrangedSubviews() {
         guard !shouldHideWidget else {
             return
         }
-        let views: [NSView]
+        var views: [NSView] = [lyricsButton]
         switch style {
         case .default:
-            views = [previousButton, itemView!, nextButton]
+            views.append(contentsOf: [previousButton, itemView!, nextButton])
         case .onlyInfo:
-            views = [itemView!]
+            views.append(contentsOf: [itemView!])
         case .playPause:
-            views = [previousButton, playPauseButton!, nextButton]
+            views.append(contentsOf: [previousButton, playPauseButton!, nextButton])
         }
         for view in views {
             stackView.addArrangedSubview(view)
         }
+        self.updateLyricsBand()
     }
     
     private func setupGestureHandlers() {
@@ -149,6 +167,7 @@ class NowPlayingView: PKView {
     private func updateContentViews() {
         guard !shouldHideWidget else {
             removeArrangedSubviews()
+            self.updateLyricsBand()
             return
         }
         if stackView.arrangedSubviews.isEmpty {
@@ -160,10 +179,99 @@ class NowPlayingView: PKView {
         case .playPause:
             playPauseButton?.image = NSImage(named: item?.isPlaying ?? false ? pauseIconName : playIconName)!
         }
+        self.updateLyricsBand()
+    }
+
+    // MARK: - Lyrics band
+
+    /// Recomputes the shared lyrics band state (see `LyricsBandWidget` for the
+    /// rendering). The band shows only when lyrics are enabled, a track with
+    /// synchronized lyrics is available and a track exists — plain
+    /// (unsynchronized) lyrics leave everything unchanged.
+    func updateLyricsBand() {
+        let enabled  = Defaults[.lyricsBandEnabled]
+        let hasTrack = item?.appBundleIdentifier != nil && item?.title != nil
+        let availability = hasTrack && enabled
+            ? LyricsProvider.shared.availability(for: item?.title, artist: item?.artist, album: item?.album)
+            : LyricsProvider.Availability.none
+
+        var showBand = false
+        var lines: [LyricsProvider.LRCLine] = []
+        switch availability {
+        case .ready(let track):
+            showBand = true
+            lines    = track.lines
+        case .loading, .none:
+            break
+        }
+        let paused = !(item?.isPlaying ?? false)
+
+        let activeChanged = LyricsBand.isActive != showBand
+        let pausedChanged = LyricsBand.isPaused  != paused
+        var linesChanged  = LyricsBand.lines.count != lines.count
+        if !linesChanged {
+            for (index, line) in lines.enumerated() {
+                if LyricsBand.lines[index].time != line.time || LyricsBand.lines[index].text != line.text {
+                    linesChanged = true
+                    break
+                }
+            }
+        }
+
+        LyricsBand.isActive  = showBand
+        LyricsBand.lines     = lines
+        LyricsBand.isPaused  = paused
+        lyricsButton?.image  = LyricsIcons.lyricsIcon(active: showBand)
+
+        /// The paused state of an invisible band is nothing anybody needs to
+        /// see — never post while inactive, so widget init chains (item
+        /// creation) can't ripple into touch bar configuration changes.
+        let shouldPost = activeChanged || linesChanged || (showBand && pausedChanged)
+        if shouldPost {
+            let userInfo: [String: Bool] = [LyricsBand.activeUserInfoKey: showBand]
+            NotificationCenter.default.post(name: LyricsBand.didChange, object: nil, userInfo: userInfo)
+            NSWorkspace.shared.notificationCenter.post(name: LyricsBand.didChange, object: nil, userInfo: userInfo)
+        }
+    }
+
+    /// Toggle the lyrics mode from the far-left button. The tap follows the
+    /// band's VISIBILITY (not the stored preference): visible → off; not
+    /// visible → on, unless no synchronized lyrics are usable for the current
+    /// track, in which case the band stays as is (shake).
+    @objc private func toggleLyricsBand() {
+        if LyricsBand.isActive {
+            Defaults[.lyricsBandEnabled] = false
+            self.updateLyricsBand()
+            return
+        }
+        switch LyricsProvider.shared.availability(for: item?.title, artist: item?.artist, album: item?.album) {
+        case .ready, .loading:
+            if !Defaults[.lyricsBandEnabled] {
+                Defaults[.lyricsBandEnabled] = true
+            }
+            self.updateLyricsBand()
+        case .none:
+            self.shakeLyricsButton()
+        }
+    }
+
+    private func shakeLyricsButton() {
+        let shake = CAKeyframeAnimation(keyPath: "transform.translation.x")
+        shake.duration  = 0.30
+        shake.values    = [0, -4.0, 4.0, -2.0, 0.0]
+        shake.keyTimes  = [0.0, 0.25, 0.5, 0.75, 1.0]
+        shake.isRemovedOnCompletion = true
+        lyricsButton?.layer?.add(shake, forKey: "lyricsShake")
     }
     
     /// Handlers
     @objc private func togglePlayPause() {
+        if item?.appBundleIdentifier == nil {
+            /// Idle state: bring the player to the front and start playing —
+            /// a plain AppleScript `playpause` launches it in the background.
+            NowPlayingHelper.shared.launchDefaultPlayer()
+            return
+        }
         NowPlayingHelper.shared.togglePlayingState()
     }
     

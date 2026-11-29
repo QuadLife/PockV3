@@ -31,15 +31,25 @@ class NowPlayingWidget: PKWidget {
                                                name: NowPlayingHelper.kNowPlayingItemDidChange,
                                                object: nil
         )
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(lyricsDidUpdateNotification),
+                                               name: LyricsProvider.lyricsDidUpdate,
+                                               object: nil
+        )
         NSWorkspace.shared.notificationCenter.addObserver(self,
                                                selector: #selector(updateNowPlayingStyle),
                                                name: .didChangeNowPlayingWidgetStyle,
                                                object: nil
         )
     }
-    
+
     @objc private func updateNowPLayingItemView() {
         nowPlayingView.item = NowPlayingHelper.shared.nowPlayingItem
+    }
+
+    /// A lyrics fetch finished for the current track: re-evaluate the band.
+    @objc private func lyricsDidUpdateNotification() {
+        nowPlayingView.updateLyricsBand()
     }
     
     @objc private func updateNowPlayingStyle() {

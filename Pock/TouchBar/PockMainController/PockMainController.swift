@@ -22,6 +22,7 @@ extension NSTouchBarItem.Identifier {
     static let controlCenter  = NSTouchBarItem.Identifier("ControlCenter")
     static let nowPlaying     = NSTouchBarItem.Identifier("NowPlaying")
     static let status         = NSTouchBarItem.Identifier("Status")
+    static let lyricsBand     = NSTouchBarItem.Identifier("LyricsBand")
 }
 
 class PockMainController: PKTouchBarController {
@@ -32,6 +33,137 @@ class PockMainController: PKTouchBarController {
                                                selector: #selector(reloadScreenEdgeController),
                                                name: .shouldReloadScreenEdgeController,
                                                object: nil)
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(lyricsBandStateChanged(_:)),
+                                               name: LyricsBand.didChange,
+                                               object: nil)
+    }
+
+    /// While the lyrics band is visible the Dock and Control Center widgets are
+    /// removed from the bar; the band sits as a flexible item (Dock pattern).
+    /// Option A: the band reaches the bar's right end. Option B: the Status
+    /// block keeps its place after the band (its own A/B toggle follows it).
+    @objc private func lyricsBandStateChanged(_ notification: Notification) {
+        let active = notification.userInfo?[LyricsBand.activeUserInfoKey] as? Bool ?? LyricsBand.isActive
+        self.updateLyricsBarLayout(active: active)
+    }
+
+    private var lyricsLayoutKey: (active: Bool, keepStatus: Bool)?
+    private var lyricsBandWidthConstraint: NSLayoutConstraint?
+    /// Geometry captured BEFORE the row is stripped: the band's leading edge
+    /// (music controls + gap), the row's full width and the Status block's
+    /// left edge when it was measurable. All width decisions are made from
+    /// these — nothing ever re-lays the row after the fresh items paint.
+    private var lyricsItemLeading: CGFloat = 0
+    private var lyricsRowWidthHint: CGFloat = 0
+    private var lyricsStatusEdgeHint: CGFloat = 0
+    /// The scrolling band view: a single long-lived instance, created here so
+    /// every band widget reuses it (its width constraint sticks across
+    /// widget recreations).
+    private let lyricsBandSharedView: LyricsBandView = {
+        let view = LyricsBandView(frame: NSRect(x: 0, y: 0, width: 80, height: 30))
+        view.isHidden = true
+        LyricsBand.bandView = view
+        return view
+    }()
+
+    private func captureLyricsGeometry() {
+        if let npItemView = cachedItems[.nowPlaying]?.view, npItemView.window != nil {
+            let npRect = npItemView.convert(npItemView.bounds, to: nil)
+            if npRect.width > 0 {
+                lyricsItemLeading = npRect.maxX + 6.0
+            }
+            var cursor: NSView? = npItemView
+            while let step = cursor {
+                if NSStringFromClass(type(of: step)) == "NSTouchBarView" {
+                    if step.bounds.width > 0 {
+                        lyricsRowWidthHint = step.bounds.width
+                    }
+                    break
+                }
+                cursor = step.superview
+            }
+        }
+        if let statusItemView = cachedItems[.status]?.view, statusItemView.window != nil {
+            let statusRect = statusItemView.convert(statusItemView.bounds, to: nil)
+            if statusRect.width > 0 {
+                lyricsStatusEdgeHint = statusRect.minX
+            }
+        }
+    }
+
+    /// Mutating `defaultItemIdentifiers` while the touch bar is building its
+    /// items (e.g. from `makeItemForIdentifier`, through the widget init
+    /// chains) raises NSGenericException and kills the presentation. Always
+    /// apply the switch outside that call stack.
+    private func updateLyricsBarLayout(active: Bool) {
+        self.setMouseEdgeSuppressed(active)
+        let keepStatus = active ? Defaults[.lyricsBandKeepStatus] : false
+        guard lyricsLayoutKey?.0 != active || lyricsLayoutKey?.1 != keepStatus else { return }
+        lyricsLayoutKey = (active, keepStatus)
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self] in
+            guard let self = self else { return }
+            /// PHASE 1 — capture the geometry while every widget is in place,
+            /// then strip the row to the always-painted Now Playing item. The
+            /// touch bar drops its own (stale) item objects for everything
+            /// that leaves; freshly created items paint, re-used ones don't.
+            /// The mouse registry empties too: two live Dock instances would
+            /// both handle every touch (double launches across old layouts).
+            self.captureLyricsGeometry()
+            /// The band's width is pinned BEFORE the strip: the constraint
+            /// lives on the shared band view, so the item enters the bar with
+            /// its final geometry — nothing re-lays the row after the fresh
+            /// items paint (any later change un-paints the Status). A
+            /// flexible item's content also paints from the row's left edge
+            /// on macOS 27, so flexible sizing cannot be trusted.
+            if active, lyricsRowWidthHint > 0, lyricsItemLeading > 0 {
+                let rightEnd: CGFloat = (keepStatus && lyricsStatusEdgeHint > 0) ? lyricsStatusEdgeHint : lyricsRowWidthHint
+                let width = max(60.0, rightEnd - lyricsItemLeading - 30.0 - 2.0)
+                lyricsBandWidthConstraint?.isActive = false
+                lyricsBandWidthConstraint = nil
+                let constraint = lyricsBandSharedView.widthAnchor.constraint(equalToConstant: width)
+                constraint.priority = NSLayoutConstraint.Priority(999)
+                constraint.isActive = true
+                lyricsBandWidthConstraint = constraint
+            }else if !active {
+                lyricsBandWidthConstraint?.isActive = false
+                lyricsBandWidthConstraint = nil
+            }
+            self.touchBar?.defaultItemIdentifiers = [ .nowPlaying ]
+            self.mouseAwareItems.removeAll()
+            self.cachedItems[.lyricsBand]   = nil
+            self.cachedItems[.dockView]     = nil
+            self.cachedItems[.controlCenter] = nil
+            self.cachedItems[.status]       = nil
+            /// PHASE 2 — insert the target layout with brand-new widgets.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                guard let self = self else { return }
+                if active {
+                    if keepStatus {
+                        self.touchBar?.defaultItemIdentifiers = [ .nowPlaying, .lyricsBand, .status ]
+                    }else {
+                        self.touchBar?.defaultItemIdentifiers = [ .nowPlaying, .lyricsBand ]
+                    }
+                }else {
+                    self.touchBar?.defaultItemIdentifiers = [ .nowPlaying, .dockView, .controlCenter, .status ]
+                }
+                /// Reconcile the registries with what the bar actually holds
+                /// (never forces `.lyricsBand` — the bar creates it naturally):
+                /// `item(forIdentifier:)` registers whatever exists.
+                let reconciliationIds: [NSTouchBarItem.Identifier] = [ .nowPlaying, .dockView, .controlCenter, .status ]
+                for identifier in reconciliationIds {
+                    if let barItem = self.touchBar?.item(forIdentifier: identifier),
+                       let widgetItem = barItem as? PKWidgetTouchBarItem {
+                        self.cachedItems[identifier] = widgetItem
+                        if widgetItem.screenEdgeMouseDelegate != nil {
+                            self.mouseAwareItems[identifier] = widgetItem
+                        }
+                    }
+                }
+                /// Refresh the geometry hints (the Status may now be measurable).
+                self.captureLyricsGeometry()
+            }
+        }
     }
 
     override var systemTrayItem: NSCustomTouchBarItem? {
@@ -58,6 +190,9 @@ class PockMainController: PKTouchBarController {
             self.touchBar?.customizationAllowedItemIdentifiers.append(contentsOf: customizableIds)
 
             super.awakeFromNib()
+            /// Restore the lyrics layout if the band was active when the bar was
+            /// re-presented (minimized/reshown): the fresh nib starts from normal.
+            self.updateLyricsBarLayout(active: LyricsBand.isActive)
         }
         /// Mouse support: give the Touch Bar views a moment to load, then install
         /// the screen edge tracker (re-created on every `present()`).
@@ -95,6 +230,9 @@ class PockMainController: PKTouchBarController {
         /// NowPlaying widget
         case .nowPlaying:
             widget = NowPlayingWidget()
+        /// Lyrics band widget
+        case .lyricsBand:
+            widget = LyricsBandWidget()
         /// Status widget
         case .status:
             widget = StatusWidget()
@@ -104,6 +242,11 @@ class PockMainController: PKTouchBarController {
         guard widget != nil else { return nil }
         let item = PKWidgetTouchBarItem(widget: widget!)
         cachedItems[identifier] = item
+        if let widgetItem = item as? PKWidgetTouchBarItem, widgetItem.screenEdgeMouseDelegate != nil {
+            /// Mouse support must survive the lyrics-mode cache purges: the
+            /// Dock handles right-click/scroll even while outside the bar.
+            mouseAwareItems[identifier] = widgetItem
+        }
         return item
     }
 
@@ -151,12 +294,38 @@ class PockMainController: PKTouchBarController {
         return nil
     }
 
-    /// Widgets that handle screen-edge mouse events themselves (e.g. the Dock).
+    private var mouseAwareItems: [NSTouchBarItem.Identifier: PKWidgetTouchBarItem] = [:]
     private var mouseDelegates: [PKScreenEdgeMouseDelegate] {
-        return cachedItems.values.compactMap({ ($0 as? PKWidgetTouchBarItem)?.screenEdgeMouseDelegate })
+        var seen = Set<ObjectIdentifier>()
+        var result: [PKScreenEdgeMouseDelegate] = []
+        for item in Array(mouseAwareItems.values) + Array(cachedItems.values) {
+            guard let widgetItem = item as? PKWidgetTouchBarItem,
+                  let delegate = widgetItem.screenEdgeMouseDelegate else {
+                continue
+            }
+            let key = ObjectIdentifier(delegate as AnyObject)
+            if seen.insert(key).inserted {
+                result.append(delegate)
+            }
+        }
+        return result
     }
 
-    /// (Re-)create the screen edge tracker according to the user preferences.
+    /// While the lyrics band is visible the dock icons are not on the bar:
+    /// the mouse cursor has nothing to act on, so it stays hidden until the
+    /// band is turned off.
+    private var mouseSuppressedByLyrics: Bool = false
+
+    private func setMouseEdgeSuppressed(_ suppressed: Bool) {
+        guard mouseSuppressedByLyrics != suppressed else { return }
+        mouseSuppressedByLyrics = suppressed
+        if suppressed {
+            edgeController?.window?.setIsVisible(false)
+        }else {
+            edgeController?.window?.setIsVisible(self.isVisible)
+        }
+    }
+
     @objc func reloadScreenEdgeController() {
         edgeController?.tearDown(invalidate: true)
         edgeController = nil
@@ -165,10 +334,13 @@ class PockMainController: PKTouchBarController {
         }
         let color: NSColor = Defaults[.showTrackingArea] ? .systemBlue : .clear
         edgeController = PKScreenEdgeController(mouseDelegate: self, parentView: parentView, barColor: color)
+        if mouseSuppressedByLyrics {
+            edgeController?.window?.setIsVisible(false)
+        }
     }
 
     override func visibilityDidChange(_ visible: Bool) {
-        edgeController?.window?.setIsVisible(visible)
+        edgeController?.window?.setIsVisible(visible && !mouseSuppressedByLyrics)
         if !visible {
             showCursor(nil, at: nil)
             showDraggingInfo(nil, filepath: nil)

@@ -130,4 +130,7 @@ extension Defaults.Keys {
     static let hideNowPlayingIfNoMedia          = Defaults.Key<Bool>("hideNowPlayingIfNoMedia", default: false)
     static let animateIconWhilePlaying          = Defaults.Key<Bool>("animateIconWhilePlaying", default: true)
     static let showArtwork                      = Defaults.Key<Bool>("showArtwork", default: true)
+    /// Lyrics band (Now Playing)
+    static let lyricsBandEnabled                = Defaults.Key<Bool>("lyricsBandEnabled",      default: false)
+    static let lyricsBandKeepStatus             = Defaults.Key<Bool>("lyricsBandKeepStatus",   default: false)
 }

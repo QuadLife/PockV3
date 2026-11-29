@@ -25,6 +25,15 @@ class NowPlayingHelper {
     /// Data
     public var nowPlayingItem: NowPlayingItem = NowPlayingItem()
 
+    /// Playback position sample for the lyrics band; refreshed on every poll.
+    public struct PlayheadSample {
+        public var position:  Double     = 0.0
+        public var duration:  Double     = 0.0
+        public var isPlaying: Bool       = false
+        var moment: Date                 = .distantPast
+    }
+    public private(set) var playheadSample: PlayheadSample = PlayheadSample()
+
     /// Polling
     private var pollTimer: Timer?
     private let pollInterval: TimeInterval = 2.0
@@ -57,18 +66,26 @@ class NowPlayingHelper {
         poll()
     }
 
-    ///  AppleScript returning "state|title|artist|album" for the given player app.
+    ///  AppleScript returning "state|title|artist|album|position|duration" for the given player app.
     private static func stateAndTrackScript(forApp app: String) -> String {
         return """
         tell application "\(app)"
         \tset out to (player state as text)
+        \tset pos to ""
+        \tset dur to ""
         \ttry
         \t\tset out to out & "|" & name of current track & "|" & artist of current track & "|" & album of current track
         \ton error
         \t\tset out to out & "|||"
         \tend try
+        \ttry
+        \t\tset pos to (player position as integer as text)
+        \tend try
+        \ttry
+        \t\tset dur to (duration of current track as integer as text)
+        \tend try
+        \treturn out & "|" & pos & "|" & dur
         end tell
-        return out
         """
     }
 
@@ -117,6 +134,8 @@ class NowPlayingHelper {
             var title: String?          = nil
             var artist: String?         = nil
             var album: String?          = nil
+            var position: Int?          = nil
+            var duration: Int?          = nil
 
             let musicState   = self.isAppRunning(musicBundleID)   ? self.readStateAndTrack(Self.musicQueryScript)   : nil
             let spotifyState = self.isAppRunning(spotifyBundleID) ? self.readStateAndTrack(Self.spotifyQueryScript) : nil
@@ -128,27 +147,36 @@ class NowPlayingHelper {
                 title          = musicState?.title
                 artist         = musicState?.artist
                 album          = musicState?.album
+                position       = musicState?.position
+                duration       = musicState?.duration
             } else if spotifyState?.isPlaying == true {
                 sourceBundleID = spotifyBundleID
                 isPlaying      = true
                 title          = spotifyState?.title
                 artist         = spotifyState?.artist
                 album          = spotifyState?.album
+                position       = spotifyState?.position
+                duration       = spotifyState?.duration
             } else if let music = musicState, music.hasTrack {
                 sourceBundleID = musicBundleID
                 title          = music.title
                 artist         = music.artist
                 album          = music.album
+                position       = music.position
+                duration       = music.duration
             } else if let spotify = spotifyState, spotify.hasTrack {
                 sourceBundleID = spotifyBundleID
                 title          = spotify.title
                 artist         = spotify.artist
                 album          = spotify.album
+                position       = spotify.position
+                duration       = spotify.duration
             }
 
             DispatchQueue.main.async {
                 self.applyPollResult(sourceBundleID: sourceBundleID, isPlaying: isPlaying,
-                                     title: title, artist: artist, album: album)
+                                     title: title, artist: artist, album: album,
+                                     position: position, duration: duration)
             }
         }
     }
@@ -159,35 +187,53 @@ class NowPlayingHelper {
         var title: String?
         var artist: String?
         var album: String?
+        var position: Int?
+        var duration: Int?
 
         var isPlaying: Bool { return state == "playing" }
         var hasTrack: Bool  { return title != nil && !title!.isEmpty }
     }
 
-    ///  Reads "state|title|artist|album" from the given AppleScript source.
+    ///  Reads "state|title|artist|album|position|duration" from the given AppleScript source.
     private func readStateAndTrack(_ scriptSource: String) -> PlayerState? {
         guard let result = runScript(scriptSource) else { return nil }
         let parts = result.components(separatedBy: "|")
-        guard parts.count >= 4 else { return nil }
+        guard parts.count >= 6 else { return nil }
         return PlayerState(
             state: parts[0],
             title: parts[1].isEmpty ? nil : parts[1],
             artist: parts[2].isEmpty ? nil : parts[2],
-            album: parts[3].isEmpty ? nil : parts[3]
+            album: parts[3].isEmpty ? nil : parts[3],
+            position: parts.count > 4 && !parts[4].isEmpty ? Int(parts[4]) : nil,
+            duration: parts.count > 5 && !parts[5].isEmpty ? Int(parts[5]) : nil
         )
     }
 
     ///  Updates `nowPlayingItem` from the last poll result (main thread only).
     private func applyPollResult(sourceBundleID: String?, isPlaying: Bool,
-                                 title: String?, artist: String?, album: String?) {
+                                 title: String?, artist: String?, album: String?,
+                                 position: Int?, duration: Int?) {
         // Nothing is playing at all: reset the item, so the widget shows its idle state.
         guard sourceBundleID != nil else {
+            playheadSample.isPlaying = false
+            playheadSample.moment    = Date()
             if nowPlayingItem.appBundleIdentifier != nil {
                 nowPlayingItem = NowPlayingItem()
                 NotificationCenter.default.post(name: NowPlayingHelper.kNowPlayingItemDidChange, object: nil)
             }
             return
         }
+
+        /// Always refresh the playhead sample used by the lyrics band — it
+        /// updates on every poll, whether the track itself changed or not.
+        if let position = position {
+            playheadSample.position = Double(position)
+        }
+        if let duration = duration, duration > 0 {
+            playheadSample.duration = Double(duration)
+        }
+        playheadSample.isPlaying = isPlaying
+        playheadSample.moment    = Date()
 
         let musicBundleID = "com.apple.Music"
         let spotifyBundleID = "com.spotify.client"
@@ -330,6 +376,38 @@ class NowPlayingHelper {
 }
 
 extension NowPlayingHelper {
+
+    /// Interpolated playback position in seconds for the lyrics band (the
+    /// sample is 2 s old at worst; while playing the position is advanced).
+    public func currentPlayhead() -> Double {
+        let sample = playheadSample
+        guard sample.moment != .distantPast else { return 0.0 }
+        var value = sample.position
+        if sample.isPlaying {
+            value += Date().timeIntervalSince(sample.moment)
+        }
+        if sample.duration > 0 {
+            value = min(value, sample.duration + 1.0)
+        }
+        return max(0.0, value)
+    }
+
+    /// Launches the default player, brings it to the front and starts playing.
+    /// Used by the "Tap here / to play music" placeholder: a plain AppleScript
+    /// `playpause` would start the app silently in the background.
+    public func launchDefaultPlayer() {
+        let script = """
+        tell application "Music"
+        \tactivate
+        \ttry
+        \t\tplay
+        \tend try
+        end tell
+        """
+        pollQueue.async { [weak self] in
+            _ = self?.runScript(script)
+        }
+    }
 
     public func togglePlayingState() {
         runOnPlayerApp("playpause")

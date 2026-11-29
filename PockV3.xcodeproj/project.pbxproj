@@ -94,6 +94,10 @@
 		9955665222DC668500EFFE6D /* CCVolumeMuteItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9955665122DC668500EFFE6D /* CCVolumeMuteItem.swift */; };
 		999276BE249FD8C300EFF44A /* SLangItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 999276BD249FD8C300EFF44A /* SLangItem.swift */; };
 		99A4FC742566AD5900BFD91F /* PKClickableElements.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99A4FC732566AD5900BFD91F /* PKClickableElements.swift */; };
+		F1CE3ACB000000000000B001 /* LyricsIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CE3ACB000000000000A001 /* LyricsIcons.swift */; };
+		F1CE3ACB000000000000B002 /* LyricsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CE3ACB000000000000A002 /* LyricsProvider.swift */; };
+		F1CE3ACB000000000000B003 /* LyricsBandView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CE3ACB000000000000A003 /* LyricsBandView.swift */; };
+		F1CE3ACB000000000000B005 /* LyricsBandWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CE3ACB000000000000A005 /* LyricsBandWidget.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -138,6 +142,10 @@
 		342D83BF2278D5CF000D79DA /* NowPlayingItem.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NowPlayingItem.swift; sourceTree = "<group>"; };
 		342D83C02278D5CF000D79DA /* NowPlayingWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NowPlayingWidget.swift; sourceTree = "<group>"; };
 		342D83C12278D5CF000D79DA /* NowPlayingHelper.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NowPlayingHelper.swift; sourceTree = "<group>"; };
+		F1CE3ACB000000000000A001 /* LyricsIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsIcons.swift; sourceTree = "<group>"; };
+		F1CE3ACB000000000000A002 /* LyricsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsProvider.swift; sourceTree = "<group>"; };
+		F1CE3ACB000000000000A003 /* LyricsBandView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsBandView.swift; sourceTree = "<group>"; };
+		F1CE3ACB000000000000A005 /* LyricsBandWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsBandWidget.swift; sourceTree = "<group>"; };
 		342D83C32278D5CF000D79DA /* StatusWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StatusWidget.swift; sourceTree = "<group>"; };
 		342D83C42278D5CF000D79DA /* StatusItem.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StatusItem.swift; sourceTree = "<group>"; };
 		342D83C62278D5CF000D79DA /* SSpotlightItem.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SSpotlightItem.swift; sourceTree = "<group>"; };
@@ -509,6 +517,10 @@
 				342D83BF2278D5CF000D79DA /* NowPlayingItem.swift */,
 				342D83C02278D5CF000D79DA /* NowPlayingWidget.swift */,
 				342D83C12278D5CF000D79DA /* NowPlayingHelper.swift */,
+				F1CE3ACB000000000000A003 /* LyricsBandView.swift */,
+				F1CE3ACB000000000000A002 /* LyricsProvider.swift */,
+				F1CE3ACB000000000000A001 /* LyricsIcons.swift */,
+				F1CE3ACB000000000000A005 /* LyricsBandWidget.swift */,
 			);
 			path = NowPlaying;
 			sourceTree = "<group>";
@@ -883,6 +895,10 @@
 				342D83E12278D5CF000D79DA /* PockMainController.swift in Sources */,
 				96BE2701237171DC0031B31F /* CCScreensaverItem.swift in Sources */,
 				342D83F72278D5CF000D79DA /* NowPlayingHelper.swift in Sources */,
+				F1CE3ACB000000000000B002 /* LyricsProvider.swift in Sources */,
+				F1CE3ACB000000000000B003 /* LyricsBandView.swift in Sources */,
+				F1CE3ACB000000000000B001 /* LyricsIcons.swift in Sources */,
+				F1CE3ACB000000000000B005 /* LyricsBandWidget.swift in Sources */,
 				96E7A152239B99F700CB4C4C /* CCDoNotDisturbItem.swift in Sources */,
 				342D83EF2278D5CF000D79DA /* ControlCenterItem.swift in Sources */,
 				964435B722D18F91002FA1CB /* LocalizedUtils.swift in Sources */,
@@ -1048,7 +1064,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 10.13;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
@@ -1101,7 +1117,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 10.13;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
 				SWIFT_OPTIMIZATION_LEVEL = "-Owholemodule";
@@ -1128,8 +1144,8 @@
 				);
 				INFOPLIST_FILE = "$(SRCROOT)/Pock/Various/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @loader_path/../Frameworks @executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 10.13;
-				MARKETING_VERSION = 3.1.0;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 3.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ch.quadlife.pockv3.test;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1157,8 +1173,8 @@
 				);
 				INFOPLIST_FILE = "$(SRCROOT)/Pock/Various/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @loader_path/../Frameworks @executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 10.13;
-				MARKETING_VERSION = 3.1.0;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 3.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ch.quadlife.pockv3;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
