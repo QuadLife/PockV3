@@ -1,5 +1,5 @@
 # Uncomment the next line to define a global platform for your project
-  platform :osx, '10.13'
+  platform :osx, '12.0'
 
 target 'PockV3' do
   # Comment the next line if you're not using Swift and don't want to use dynamic frameworks

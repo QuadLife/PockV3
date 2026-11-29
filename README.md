@@ -13,6 +13,14 @@
 3. **Appuyez sur l'icône batterie pour basculer le mode économie d'énergie** on/off.
 4. **Le widget Now Playing fonctionne à nouveau sur les macOS récents** : le framework privé `MediaRemote` d'Apple ne répond plus aux apps tierces sur les versions récentes de macOS, donc Pock v3 lit les métadonnées d'Apple Music et Spotify via AppleScript (titre, artiste, pochette, et les contrôles lecture/pause/musique suivante-précédente).
 
+### Nouveautés de la v3.2
+
+1. **Paroles synchronisées dans la Touch Bar (option)** : le bouton « note + texte » tout à gauche ouvre un bandeau qui fait défiler les paroles de la musique en cours — la ligne chantée reste au centre, le défilement suit le rythme du morceau (plus rapide en rap, plus posé en ballade), figé et atténué quand la lecture est en pause. Les paroles viennent de **lrclib.net** (gratuit, sans compte) ; les paroles « en bloc » (non synchronisées) ne changent rien, et le bouton tremble si aucune parole synchonisée n'existe pour le morceau. Le bouton **⇄ tout à droite** alterne entre « paroles jusqu'au bord droit » et « garder le bloc batterie/horloge à droite » ; le choix est mémorisé.
+2. **« Tap here to play » lance Musique au premier plan** : un clic sur l'icône Now Playing sans musique en cours ouvre Apple Music au premier plan et lance la lecture (avant, elle s'ouvrait discrètement en arrière-plan).
+3. **Batterie et horloge stabilisées verticalement** : le pourcentage ne « danse » plus à chaque tic d'horloge, et l'horloge reste parfaitement centrée.
+4. **Menu contextuel fiable** : le clic droit (souris) et l'appui long (doigt) ouvrent le menu même après les bascules du bandeau de paroles ; le curseur disparaît pendant que les paroles défilent (il n'a rien à viser derrière).
+5. **Cible de compilation : macOS 12+** (le Xcode actuel ne compile plus de cible 10.13) ; version 3.2.0.
+
 ### Nouveautés de la v3.1
 
 1. **Éclair de charge violet** : visible sur tous les fonds — le noir de la Touch Bar quand la batterie est moins qu'à moitié remplie, comme sur le remplissage vert ou jaune.
@@ -24,9 +32,9 @@
 
 ### Compatibilité
 
-- ✅ Testé sur **macOS 27.0** sur un **MacBook Pro M2** (13 pouces, avec Touch Bar) — souris, tactile et appui long inclus.
+- ✅ Testé sur **macOS 27.x** (27.0 → 27.2) sur un **MacBook Pro M2** (13 pouces, avec Touch Bar) — souris, tactile et appui long inclus.
 - Les versions antérieures à macOS 27 **n'ont pas pu être validées** (l'appareil de test est déjà sous macOS 27). macOS 27 a modifié des fonctions internes de la Touch Bar ; le code conserve le chemin d'accès historique pour les versions antérieures, mais sans garantie.
-- macOS 27.0 est sorti il y a une semaine seulement : pas encore testé sur une version plus récente (27.0.1 / 27.1 à venir).
+- macOS 27 évolue vite : l'app est vérifiée à chaque mise à jour système (27.0 → 27.2 incluses).
 
 ### Installation
 
@@ -64,7 +72,7 @@ pod install
 open PockV3.xcworkspace
 ```
 
-Puis compilez le schéma `PockV3` (cible de déploiement : macOS 10.13+).
+Puis compilez le schéma `PockV3` (cible de déploiement : macOS 12+).
 
 ### Résolution de problèmes
 
@@ -94,6 +102,28 @@ Puis compilez le schéma `PockV3` (cible de déploiement : macOS 10.13+).
    reads Apple Music and Spotify metadata through AppleScript instead (title, artist,
    artwork, and play/pause/next/previous controls included).
 
+### What's new in v3.2
+
+1. **Time-synced lyrics in the Touch Bar (optional)**: the "note + text" button on
+   the far left opens a scrolling band with the current song's lyrics — the sung
+   line stays centered, the scroll follows the song's pace (faster on rap, softer
+   on ballads), frozen and dimmed while playback is paused. Lyrics come from
+   **lrclib.net** (free, no account); unsynchronized (block) lyrics leave
+   everything unchanged, and the button shakes when no synced lyrics exist for
+   the track. The **⇄ button on the far right** toggles between "lyrics all the
+   way to the right edge" and "keep the battery/clock block on the right"; the
+   choice is remembered.
+2. **"Tap here to play" launches Music in the foreground**: tapping the Now
+   Playing icon with nothing playing opens Apple Music in the foreground and
+   starts playback (it used to sit quietly in the background).
+3. **Battery and clock vertical layout stabilized**: the percentage no longer
+   "dances" at every clock tick, and the clock stays perfectly centered.
+4. **Reliable context menu**: the mouse right-click and the finger long press
+   open the menu even across lyrics-band toggles; the mouse cursor hides while
+   the lyrics scroll (nothing to click on behind them).
+5. **Build target: macOS 12+** (the current Xcode no longer compiles a 10.13
+   target); version 3.2.0.
+
 ### What's new in v3.1
 
 1. **Purple charging bolt**: visible on every background — the black of the Touch Bar
@@ -118,13 +148,13 @@ Puis compilez le schéma `PockV3` (cible de déploiement : macOS 10.13+).
 
 ### Compatibility
 
-- ✅ Tested on **macOS 27.0** on a **MacBook Pro M2** (13-inch, with Touch Bar) —
-  including mouse support, touch and long press.
+- ✅ Tested on **macOS 27.x** (27.0 → 27.2) on a **MacBook Pro M2** (13-inch, with
+  Touch Bar) — including mouse support, touch and long press.
 - Versions older than macOS 27 **could not be validated** (the test device is already
   on macOS 27). macOS 27 changed Touch Bar internals; the code keeps the legacy path
   for older versions, but without guarantee.
-- macOS 27.0 was released only a week ago: not yet tested on a newer version
-  (27.0.1 / 27.1 to come).
+- macOS 27 moves fast: the app is checked at every system update (27.0 → 27.2
+  included).
 
 ### Installation
 
@@ -168,7 +198,7 @@ pod install
 open PockV3.xcworkspace
 ```
 
-Then build the `PockV3` scheme (deployment target: macOS 10.13+).
+Then build the `PockV3` scheme (deployment target: macOS 12+).
 
 ### Issue resolving
 
